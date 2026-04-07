@@ -32,6 +32,30 @@ public class DatabaseManager {
     }
 
     public Connection openConnection() throws SQLException {
+        ensureDriverLoaded();
         return DriverManager.getConnection(config.getJdbcUrl(), config.getProperties());
+    }
+
+    private void ensureDriverLoaded() {
+        String driverClassName;
+        switch (config.getDialect()) {
+            case MYSQL:
+                driverClassName = "com.mysql.cj.jdbc.Driver";
+                break;
+            case POSTGRESQL:
+                driverClassName = "org.postgresql.Driver";
+                break;
+            case SQLITE:
+                driverClassName = "org.sqlite.JDBC";
+                break;
+            default:
+                throw new IllegalStateException("Неизвестный тип БД: " + config.getDialect());
+        }
+
+        try {
+            Class.forName(driverClassName);
+        } catch (ClassNotFoundException exception) {
+            throw new IllegalStateException("Не найден JDBC-драйвер: " + driverClassName, exception);
+        }
     }
 }
