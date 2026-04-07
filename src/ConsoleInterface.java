@@ -1,7 +1,7 @@
 import java.util.Scanner;
 
 public class ConsoleInterface {
-    private Scanner scanner;
+    private final Scanner scanner;
 
     public ConsoleInterface() {
         this.scanner = new Scanner(System.in);

@@ -1,34 +1,21 @@
 public class Main {
     public static void main(String[] args) {
-        // Создаем все компоненты
-        QuestionStorage questionStorage = new QuestionStorage();
-        DialogLogic dialogLogic = new DialogLogic(questionStorage);
-        ConsoleInterface console = new ConsoleInterface();
-
-        // Запускаем бота
-        runChatBot(dialogLogic, console);
-    }
-
-    public static void runChatBot(DialogLogic dialogLogic, ConsoleInterface console) {
-        console.displayMessage(dialogLogic.getWelcomeMessage());
-
-        while (true) {
-            if (dialogLogic.hasNextQuestion()) {
-                String question = dialogLogic.getNextQuestion();
-                console.displayMessage("\nЗагадка: " + question);
-            }
-
-            String userAnswer = console.getUserInput();
-            String response = dialogLogic.processAnswer(userAnswer);
-
-            if (response.equals("exit")) {
-                console.displayMessage("До свидания! Возвращайся еще!");
-                break;
-            }
-
-            console.displayMessage(response);
+        String botToken = EnvLoader.get("TELEGRAM_BOT_TOKEN");
+        if (botToken == null || botToken.trim().isEmpty()) {
+            System.err.println("Не задан TELEGRAM_BOT_TOKEN.");
+            System.err.println("Добавь токен в переменную окружения или в файл .env рядом с проектом.");
+            return;
         }
 
-        console.close();
+        QuestionStorage questionStorage = new QuestionStorage();
+        DatabaseManager databaseManager = new DatabaseManager(DatabaseConfig.fromEnvironment());
+        databaseManager.initialize();
+
+        UserProgressRepository userProgressRepository = new JdbcUserProgressRepository(databaseManager);
+        DialogLogic dialogLogic = new DialogLogic(questionStorage, userProgressRepository);
+        TelegramApiClient telegramApiClient = new TelegramApiClient(botToken);
+
+        System.out.println("Telegram-бот запущен. Ожидаю сообщения...");
+        telegramApiClient.runPollingLoop(dialogLogic);
     }
 }

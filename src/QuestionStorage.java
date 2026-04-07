@@ -2,7 +2,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class QuestionStorage {
-    private List<Question> questions;
+    private final List<Question> questions;
 
     public QuestionStorage() {
         questions = new ArrayList<>();
@@ -12,7 +12,7 @@ public class QuestionStorage {
     private void initializeQuestions() {
         questions.add(new Question("Что идет без ног?", "время"));
         questions.add(new Question("Что можно сломать, даже если не трогать?", "молчание"));
-        questions.add(new Question("Чем больше берешь, тем больше становиться. Что это?", "яма"));
+        questions.add(new Question("Чем больше берешь, тем больше становится. Что это?", "яма"));
         questions.add(new Question("Висит груша - нельзя скушать. Что это?", "лампочка"));
         questions.add(new Question("Зимой и летом одним цветом. Что это?", "ель"));
     }
@@ -29,8 +29,8 @@ public class QuestionStorage {
     }
 
     public static class Question {
-        private String question;
-        private String answer;
+        private final String question;
+        private final String answer;
 
         public Question(String question, String answer) {
             this.question = question;

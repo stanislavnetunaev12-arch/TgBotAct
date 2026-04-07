@@ -28,3 +28,11 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Runtime config ###
+.env
+
+### Java build output ###
+*.class
+target/
+.m2/
