@@ -4,7 +4,6 @@ WORKDIR /app
 
 COPY pom.xml ./
 COPY src ./src
-COPY tests ./tests
 
 RUN mvn -q -DskipTests package
 
