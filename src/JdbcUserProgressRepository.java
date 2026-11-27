@@ -7,13 +7,31 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Класс для хранения прогресса пользователей в базе данных.
+ */
 public class JdbcUserProgressRepository implements UserProgressRepository {
+    /**
+     * Менеджер базы данных.
+     */
     private final DatabaseManager databaseManager;
 
+    /**
+     * Создает репозиторий прогресса пользователей.
+     *
+     * @param databaseManager менеджер базы данных
+     */
     public JdbcUserProgressRepository(DatabaseManager databaseManager) {
         this.databaseManager = databaseManager;
     }
 
+    /**
+     * Находит пользователя или создает нового.
+     *
+     * @param userId идентификатор пользователя
+     * @param displayName имя пользователя
+     * @return прогресс пользователя
+     */
     @Override
     public UserProgress findOrCreate(long userId, String displayName) {
         try (Connection connection = databaseManager.openConnection()) {
@@ -32,6 +50,11 @@ public class JdbcUserProgressRepository implements UserProgressRepository {
         }
     }
 
+    /**
+     * Сохраняет прогресс пользователя.
+     *
+     * @param userProgress прогресс пользователя
+     */
     @Override
     public void save(UserProgress userProgress) {
         try (Connection connection = databaseManager.openConnection()) {
@@ -41,9 +64,14 @@ public class JdbcUserProgressRepository implements UserProgressRepository {
         }
     }
 
+    /**
+     * Возвращает список всех пользователей.
+     *
+     * @return список прогресса пользователей
+     */
     @Override
     public List<UserProgress> findAll() {
-        List<UserProgress> users = new ArrayList<>();
+        List<UserProgress> users = new ArrayList<UserProgress>();
         try (Connection connection = databaseManager.openConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT user_id, display_name, current_question_index, correct_answers, total_answers FROM users");
@@ -66,6 +94,14 @@ public class JdbcUserProgressRepository implements UserProgressRepository {
         }
     }
 
+    /**
+     * Загружает пользователя из базы данных.
+     *
+     * @param connection подключение к БД
+     * @param userId идентификатор пользователя
+     * @return прогресс пользователя или null
+     * @throws SQLException если запрос не выполнен
+     */
     private UserProgress loadUser(Connection connection, long userId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT user_id, display_name, current_question_index, correct_answers, total_answers FROM users WHERE user_id = ?")) {
@@ -88,8 +124,16 @@ public class JdbcUserProgressRepository implements UserProgressRepository {
         }
     }
 
+    /**
+     * Загружает список пройденных вопросов пользователя.
+     *
+     * @param connection подключение к БД
+     * @param userId идентификатор пользователя
+     * @return набор индексов вопросов
+     * @throws SQLException если запрос не выполнен
+     */
     private Set<Integer> loadCompletedQuestions(Connection connection, long userId) throws SQLException {
-        Set<Integer> completedQuestions = new HashSet<>();
+        Set<Integer> completedQuestions = new HashSet<Integer>();
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT question_index FROM completed_questions WHERE user_id = ?")) {
             statement.setLong(1, userId);
@@ -102,6 +146,13 @@ public class JdbcUserProgressRepository implements UserProgressRepository {
         return completedQuestions;
     }
 
+    /**
+     * Сохраняет пользователя и его пройденные вопросы.
+     *
+     * @param connection подключение к БД
+     * @param userProgress прогресс пользователя
+     * @throws SQLException если сохранение не удалось
+     */
     private void save(Connection connection, UserProgress userProgress) throws SQLException {
         boolean autoCommit = connection.getAutoCommit();
         connection.setAutoCommit(false);
@@ -121,6 +172,14 @@ public class JdbcUserProgressRepository implements UserProgressRepository {
         }
     }
 
+    /**
+     * Обновляет данные пользователя.
+     *
+     * @param connection подключение к БД
+     * @param userProgress прогресс пользователя
+     * @return количество обновленных строк
+     * @throws SQLException если запрос не выполнен
+     */
     private int updateUser(Connection connection, UserProgress userProgress) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "UPDATE users SET display_name = ?, current_question_index = ?, correct_answers = ?, total_answers = ? WHERE user_id = ?")) {
@@ -133,6 +192,13 @@ public class JdbcUserProgressRepository implements UserProgressRepository {
         }
     }
 
+    /**
+     * Добавляет нового пользователя в базу данных.
+     *
+     * @param connection подключение к БД
+     * @param userProgress прогресс пользователя
+     * @throws SQLException если запрос не выполнен
+     */
     private void insertUser(Connection connection, UserProgress userProgress) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO users (user_id, display_name, current_question_index, correct_answers, total_answers) VALUES (?, ?, ?, ?, ?)")) {
@@ -145,6 +211,13 @@ public class JdbcUserProgressRepository implements UserProgressRepository {
         }
     }
 
+    /**
+     * Обновляет список пройденных вопросов пользователя.
+     *
+     * @param connection подключение к БД
+     * @param userProgress прогресс пользователя
+     * @throws SQLException если запрос не выполнен
+     */
     private void replaceCompletedQuestions(Connection connection, UserProgress userProgress) throws SQLException {
         try (PreparedStatement deleteStatement = connection.prepareStatement(
                 "DELETE FROM completed_questions WHERE user_id = ?")) {

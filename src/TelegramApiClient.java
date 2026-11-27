@@ -10,11 +10,30 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Класс для работы с Telegram Bot API.
+ */
 public class TelegramApiClient {
+    /**
+     * Базовый URL Telegram API.
+     */
     private final String baseUrl;
+
+    /**
+     * HTTP-клиент для отправки запросов.
+     */
     private final HttpClient httpClient;
+
+    /**
+     * Парсер JSON-ответов.
+     */
     private final JsonParser jsonParser;
 
+    /**
+     * Создает клиент Telegram API.
+     *
+     * @param botToken токен бота
+     */
     public TelegramApiClient(String botToken) {
         this.baseUrl = "https://api.telegram.org/bot" + botToken;
         this.httpClient = HttpClient.newBuilder()
@@ -23,6 +42,11 @@ public class TelegramApiClient {
         this.jsonParser = new JsonParser();
     }
 
+    /**
+     * Запускает цикл получения обновлений от Telegram.
+     *
+     * @param dialogLogic логика обработки сообщений
+     */
     public void runPollingLoop(DialogLogic dialogLogic) {
         long offset = 0L;
 
@@ -30,13 +54,13 @@ public class TelegramApiClient {
             try {
                 List<TelegramUpdate> updates = getUpdates(offset, 30);
                 for (TelegramUpdate update : updates) {
-                    offset = update.updateId + 1;
-                    if (update.text == null || update.text.isEmpty()) {
+                    offset = update.getUpdateId() + 1;
+                    if (update.getText() == null || update.getText().isEmpty()) {
                         continue;
                     }
 
-                    BotResponse response = dialogLogic.processInput(update.chatId, update.displayName, update.text);
-                    sendMessage(update.chatId, response);
+                    BotResponse response = dialogLogic.processInput(update.getChatId(), update.getDisplayName(), update.getText());
+                    sendMessage(update.getChatId(), response);
                 }
             } catch (Exception exception) {
                 System.err.println("Ошибка при обработке Telegram updates: " + exception.getMessage());
@@ -50,6 +74,15 @@ public class TelegramApiClient {
         }
     }
 
+    /**
+     * Получает обновления от Telegram.
+     *
+     * @param offset смещение обновлений
+     * @param timeoutSeconds таймаут long polling
+     * @return список обновлений
+     * @throws IOException если запрос не удался
+     * @throws InterruptedException если поток прерван
+     */
     public List<TelegramUpdate> getUpdates(long offset, int timeoutSeconds) throws IOException, InterruptedException {
         String url = baseUrl + "/getUpdates?offset=" + offset + "&timeout=" + timeoutSeconds;
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
@@ -70,7 +103,7 @@ public class TelegramApiClient {
         }
 
         List<?> resultList = (List<?>) result;
-        List<TelegramUpdate> updates = new ArrayList<>();
+        List<TelegramUpdate> updates = new ArrayList<TelegramUpdate>();
         for (Object item : resultList) {
             if (!(item instanceof Map)) {
                 continue;
@@ -85,6 +118,14 @@ public class TelegramApiClient {
         return updates;
     }
 
+    /**
+     * Отправляет сообщение пользователю.
+     *
+     * @param chatId идентификатор чата
+     * @param response ответ бота
+     * @throws IOException если запрос не удался
+     * @throws InterruptedException если поток прерван
+     */
     public void sendMessage(long chatId, BotResponse response) throws IOException, InterruptedException {
         StringBuilder body = new StringBuilder();
         body.append("chat_id=").append(encode(String.valueOf(chatId)));
@@ -102,6 +143,12 @@ public class TelegramApiClient {
         httpClient.send(request, HttpResponse.BodyHandlers.discarding());
     }
 
+    /**
+     * Преобразует сырые данные в объект обновления.
+     *
+     * @param rawUpdate сырые данные обновления
+     * @return объект обновления или null
+     */
     private TelegramUpdate parseUpdate(Map<?, ?> rawUpdate) {
         Object updateIdValue = rawUpdate.get("update_id");
         Object messageValue = rawUpdate.get("message");
@@ -132,6 +179,13 @@ public class TelegramApiClient {
         );
     }
 
+    /**
+     * Получает имя пользователя для отображения.
+     *
+     * @param fromValue данные отправителя
+     * @param chat данные чата
+     * @return имя пользователя
+     */
     private String extractDisplayName(Object fromValue, Map<?, ?> chat) {
         if (fromValue instanceof Map) {
             Map<?, ?> from = (Map<?, ?>) fromValue;
@@ -156,25 +210,23 @@ public class TelegramApiClient {
         return "Пользователь";
     }
 
+    /**
+     * Преобразует объект в строку.
+     *
+     * @param value исходное значение
+     * @return строка или null
+     */
     private String asString(Object value) {
         return value instanceof String ? (String) value : null;
     }
 
+    /**
+     * Кодирует строку для URL-параметра.
+     *
+     * @param value исходная строка
+     * @return закодированная строка
+     */
     private String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    public static class TelegramUpdate {
-        private final long updateId;
-        private final long chatId;
-        private final String displayName;
-        private final String text;
-
-        private TelegramUpdate(long updateId, long chatId, String displayName, String text) {
-            this.updateId = updateId;
-            this.chatId = chatId;
-            this.displayName = displayName;
-            this.text = text;
-        }
     }
 }

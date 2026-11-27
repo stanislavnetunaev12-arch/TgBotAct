@@ -3,13 +3,27 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+/**
+ * Класс для работы с подключением к базе данных.
+ */
 public class DatabaseManager {
+    /**
+     * Конфигурация базы данных.
+     */
     private final DatabaseConfig config;
 
+    /**
+     * Создает менеджер базы данных.
+     *
+     * @param config конфигурация базы данных
+     */
     public DatabaseManager(DatabaseConfig config) {
         this.config = config;
     }
 
+    /**
+     * Инициализирует таблицы в базе данных.
+     */
     public void initialize() {
         try (Connection connection = openConnection();
              Statement statement = connection.createStatement()) {
@@ -31,7 +45,37 @@ public class DatabaseManager {
         }
     }
 
+    /**
+     * Открывает новое подключение к базе данных.
+     *
+     * @return подключение к базе данных
+     * @throws SQLException если подключение не удалось
+     */
     public Connection openConnection() throws SQLException {
+        ensureDriverLoaded();
         return DriverManager.getConnection(config.getJdbcUrl(), config.getProperties());
+    }
+
+    /**
+     * Загружает JDBC-драйвер для выбранной базы данных.
+     */
+    private void ensureDriverLoaded() {
+        String driverClassName;
+        DatabaseDialect dialect = config.getDialect();
+        if (dialect == DatabaseDialect.MYSQL) {
+            driverClassName = "com.mysql.cj.jdbc.Driver";
+        } else if (dialect == DatabaseDialect.POSTGRESQL) {
+            driverClassName = "org.postgresql.Driver";
+        } else if (dialect == DatabaseDialect.SQLITE) {
+            driverClassName = "org.sqlite.JDBC";
+        } else {
+            throw new IllegalStateException("Неизвестный тип БД: " + config.getDialect());
+        }
+
+        try {
+            Class.forName(driverClassName);
+        } catch (ClassNotFoundException exception) {
+            throw new IllegalStateException("Не найден JDBC-драйвер: " + driverClassName, exception);
+        }
     }
 }

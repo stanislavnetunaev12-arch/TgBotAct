@@ -5,7 +5,7 @@
 1. Скопируй `.env.example` в `.env`.
 2. Вставь токен Telegram-бота в `TELEGRAM_BOT_TOKEN`.
 3. Для локальной БД оставь:
-   `DATABASE_URL=jdbc:sqlite:data/bot.db`
+   `DATABASE_URL=jdbc:sqlite:data/bot_new.db`
 4. Запусти:
 
 ```powershell

@@ -6,11 +6,23 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Класс для чтения переменных окружения и файла .env.
+ */
 public class EnvLoader {
-    private EnvLoader() {
+    /**
+     * Создает загрузчик переменных окружения.
+     */
+    public EnvLoader() {
     }
 
-    public static String get(String key) {
+    /**
+     * Возвращает значение переменной по ключу.
+     *
+     * @param key имя переменной
+     * @return значение или null, если переменная не найдена
+     */
+    public String get(String key) {
         String value = System.getenv(key);
         if (value != null && !value.trim().isEmpty()) {
             return value.trim();
@@ -25,8 +37,13 @@ public class EnvLoader {
         return value.trim();
     }
 
-    private static Map<String, String> readDotEnv() {
-        Map<String, String> values = new HashMap<>();
+    /**
+     * Читает значения из файла .env.
+     *
+     * @return карта переменных из файла
+     */
+    private Map<String, String> readDotEnv() {
+        Map<String, String> values = new HashMap<String, String>();
         Path envPath = Path.of(".env");
         if (!Files.exists(envPath)) {
             return values;
@@ -56,7 +73,13 @@ public class EnvLoader {
         return values;
     }
 
-    private static String stripQuotes(String value) {
+    /**
+     * Убирает кавычки вокруг значения.
+     *
+     * @param value исходное значение
+     * @return значение без внешних кавычек
+     */
+    private String stripQuotes(String value) {
         if (value.length() >= 2) {
             boolean hasDoubleQuotes = value.startsWith("\"") && value.endsWith("\"");
             boolean hasSingleQuotes = value.startsWith("'") && value.endsWith("'");

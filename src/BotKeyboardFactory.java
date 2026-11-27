@@ -1,17 +1,32 @@
+/**
+ * Класс для создания клавиатуры бота.
+ */
 public class BotKeyboardFactory {
-    private static final String MAIN_KEYBOARD_JSON =
-            "{\"keyboard\":[" +
-                    "[{\"text\":\"Текущий вопрос\"},{\"text\":\"Пропустить\"}]," +
-                    "[{\"text\":\"Статистика\"},{\"text\":\"Рейтинг\"}]," +
-                    "[{\"text\":\"Помощь\"}]" +
-                    "]," +
-                    "\"resize_keyboard\":true," +
-                    "\"is_persistent\":true}";
+    /**
+     * JSON основной клавиатуры.
+     */
+    private final String mainKeyboardJson;
 
-    private BotKeyboardFactory() {
+    /**
+     * Создает фабрику клавиатур.
+     */
+    public BotKeyboardFactory() {
+        this.mainKeyboardJson =
+                "{\"keyboard\":[" +
+                        "[{\"text\":\"Текущий вопрос\"},{\"text\":\"Пропустить\"}]," +
+                        "[{\"text\":\"Статистика\"},{\"text\":\"Рейтинг\"}]," +
+                        "[{\"text\":\"Помощь\"}]" +
+                        "]," +
+                        "\"resize_keyboard\":true," +
+                        "\"is_persistent\":true}";
     }
 
-    public static String mainKeyboardJson() {
-        return MAIN_KEYBOARD_JSON;
+    /**
+     * Возвращает JSON основной клавиатуры.
+     *
+     * @return JSON клавиатуры
+     */
+    public String getMainKeyboardJson() {
+        return mainKeyboardJson;
     }
 }

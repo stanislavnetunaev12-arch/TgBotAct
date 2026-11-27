@@ -1,14 +1,26 @@
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Класс для хранения списка загадок.
+ */
 public class QuestionStorage {
+    /**
+     * Список загадок.
+     */
     private final List<Question> questions;
 
+    /**
+     * Создает хранилище и заполняет его загадками.
+     */
     public QuestionStorage() {
-        questions = new ArrayList<>();
+        questions = new ArrayList<Question>();
         initializeQuestions();
     }
 
+    /**
+     * Добавляет базовые загадки в список.
+     */
     private void initializeQuestions() {
         questions.add(new Question("Что идет без ног?", "время"));
         questions.add(new Question("Что можно сломать, даже если не трогать?", "молчание"));
@@ -17,6 +29,12 @@ public class QuestionStorage {
         questions.add(new Question("Зимой и летом одним цветом. Что это?", "ель"));
     }
 
+    /**
+     * Возвращает загадку по индексу.
+     *
+     * @param index индекс загадки
+     * @return загадка или null, если индекс неверный
+     */
     public Question getQuestion(int index) {
         if (index >= 0 && index < questions.size()) {
             return questions.get(index);
@@ -24,29 +42,12 @@ public class QuestionStorage {
         return null;
     }
 
+    /**
+     * Возвращает количество загадок.
+     *
+     * @return количество загадок
+     */
     public int getQuestionsCount() {
         return questions.size();
-    }
-
-    public static class Question {
-        private final String question;
-        private final String answer;
-
-        public Question(String question, String answer) {
-            this.question = question;
-            this.answer = answer;
-        }
-
-        public String getQuestion() {
-            return question;
-        }
-
-        public String getAnswer() {
-            return answer;
-        }
-
-        public boolean checkAnswer(String userAnswer) {
-            return answer.equalsIgnoreCase(userAnswer.trim());
-        }
     }
 }

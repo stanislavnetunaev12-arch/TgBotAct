@@ -3,10 +3,34 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Класс для простого разбора JSON.
+ */
 public class JsonParser {
+    /**
+     * Исходная строка JSON.
+     */
     private String input;
+
+    /**
+     * Текущая позиция в строке.
+     */
     private int position;
 
+    /**
+     * Создает парсер JSON.
+     */
+    public JsonParser() {
+        this.input = "";
+        this.position = 0;
+    }
+
+    /**
+     * Разбирает JSON-строку в объект Java.
+     *
+     * @param json строка JSON
+     * @return разобранный объект
+     */
     public Object parse(String json) {
         input = json;
         position = 0;
@@ -19,6 +43,11 @@ public class JsonParser {
         return value;
     }
 
+    /**
+     * Разбирает значение JSON.
+     *
+     * @return разобранное значение
+     */
     private Object parseValue() {
         skipWhitespace();
         if (position >= input.length()) {
@@ -50,8 +79,13 @@ public class JsonParser {
         return parseNumber();
     }
 
+    /**
+     * Разбирает JSON-объект.
+     *
+     * @return карта значений
+     */
     private Map<String, Object> parseObject() {
-        Map<String, Object> object = new LinkedHashMap<>();
+        Map<String, Object> object = new LinkedHashMap<String, Object>();
         expect('{');
         skipWhitespace();
 
@@ -78,8 +112,13 @@ public class JsonParser {
         }
     }
 
+    /**
+     * Разбирает JSON-массив.
+     *
+     * @return список значений
+     */
     private List<Object> parseArray() {
-        List<Object> array = new ArrayList<>();
+        List<Object> array = new ArrayList<Object>();
         expect('[');
         skipWhitespace();
 
@@ -102,6 +141,11 @@ public class JsonParser {
         }
     }
 
+    /**
+     * Разбирает JSON-строку.
+     *
+     * @return строка
+     */
     private String parseString() {
         expect('"');
         StringBuilder builder = new StringBuilder();
@@ -153,6 +197,11 @@ public class JsonParser {
         throw new IllegalArgumentException("Строка JSON не закрыта");
     }
 
+    /**
+     * Разбирает unicode-последовательность.
+     *
+     * @return символ
+     */
     private char parseUnicode() {
         if (position + 4 > input.length()) {
             throw new IllegalArgumentException("Некорректная unicode-последовательность");
@@ -163,6 +212,11 @@ public class JsonParser {
         return (char) Integer.parseInt(hex, 16);
     }
 
+    /**
+     * Разбирает число JSON.
+     *
+     * @return число
+     */
     private Number parseNumber() {
         int start = position;
 
@@ -202,6 +256,11 @@ public class JsonParser {
         return isFractional ? Double.parseDouble(number) : Long.parseLong(number);
     }
 
+    /**
+     * Проверяет ключевое слово в JSON.
+     *
+     * @param keyword ожидаемое слово
+     */
     private void expectKeyword(String keyword) {
         if (!input.startsWith(keyword, position)) {
             throw new IllegalArgumentException("Ожидалось значение " + keyword + " на позиции " + position);
@@ -209,6 +268,11 @@ public class JsonParser {
         position += keyword.length();
     }
 
+    /**
+     * Проверяет наличие ожидаемого символа.
+     *
+     * @param expected ожидаемый символ
+     */
     private void expect(char expected) {
         if (position >= input.length() || input.charAt(position) != expected) {
             throw new IllegalArgumentException("Ожидался символ '" + expected + "' на позиции " + position);
@@ -216,10 +280,19 @@ public class JsonParser {
         position++;
     }
 
+    /**
+     * Проверяет текущий символ без сдвига позиции.
+     *
+     * @param expected ожидаемый символ
+     * @return true, если символ совпал
+     */
     private boolean peek(char expected) {
         return position < input.length() && input.charAt(position) == expected;
     }
 
+    /**
+     * Пропускает пробельные символы.
+     */
     private void skipWhitespace() {
         while (position < input.length() && Character.isWhitespace(input.charAt(position))) {
             position++;
