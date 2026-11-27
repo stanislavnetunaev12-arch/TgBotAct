@@ -1,0 +1,189 @@
+import java.io.UnsupportedEncodingException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+
+public class DatabaseConfig {
+    public enum Dialect {
+        SQLITE,
+        POSTGRESQL,
+        MYSQL
+    }
+
+    private final Dialect dialect;
+    private final String jdbcUrl;
+    private final Properties properties;
+
+    public DatabaseConfig(Dialect dialect, String jdbcUrl, Properties properties) {
+        this.dialect = dialect;
+        this.jdbcUrl = jdbcUrl;
+        this.properties = properties;
+    }
+
+    public static DatabaseConfig fromEnvironment() {
+        String rawValue = firstNonBlank(
+                EnvLoader.get("DATABASE_URL"),
+                EnvLoader.get("MYSQL_URL"),
+                EnvLoader.get("MYSQL_PUBLIC_URL")
+        );
+
+        if (rawValue == null) {
+            return sqliteDefault();
+        }
+
+        String normalized = rawValue.trim();
+        if (normalized.startsWith("jdbc:sqlite:")) {
+            return new DatabaseConfig(Dialect.SQLITE, normalized, new Properties());
+        }
+
+        if (normalized.startsWith("jdbc:postgresql:")) {
+            return new DatabaseConfig(Dialect.POSTGRESQL, normalized, new Properties());
+        }
+
+        if (normalized.startsWith("postgres://") || normalized.startsWith("postgresql://")) {
+            return fromPostgresUri(normalized);
+        }
+
+        if (normalized.startsWith("jdbc:mysql:")) {
+            return fromMysqlJdbcUrl(normalized);
+        }
+
+        if (normalized.startsWith("mysql://")) {
+            return fromMysqlUri(normalized);
+        }
+
+        throw new IllegalArgumentException("Неподдерживаемый DATABASE_URL или MYSQL_URL: " + normalized);
+    }
+
+    public Dialect getDialect() {
+        return dialect;
+    }
+
+    public String getJdbcUrl() {
+        return jdbcUrl;
+    }
+
+    public Properties getProperties() {
+        return properties;
+    }
+
+    private static DatabaseConfig sqliteDefault() {
+        try {
+            Files.createDirectories(Path.of("data"));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Не удалось создать папку data", exception);
+        }
+
+        return new DatabaseConfig(Dialect.SQLITE, "jdbc:sqlite:data/bot.db", new Properties());
+    }
+
+    private static DatabaseConfig fromPostgresUri(String rawValue) {
+        try {
+            URI uri = new URI(rawValue);
+            String host = uri.getHost();
+            int port = uri.getPort() > 0 ? uri.getPort() : 5432;
+            String database = uri.getPath() == null ? "" : uri.getPath();
+            String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + database;
+
+            String query = uri.getRawQuery();
+            if (query != null && !query.isEmpty()) {
+                jdbcUrl += "?" + query;
+            }
+
+            Properties properties = new Properties();
+            String userInfo = uri.getUserInfo();
+            if (userInfo != null && !userInfo.isEmpty()) {
+                String[] parts = userInfo.split(":", 2);
+                properties.setProperty("user", decode(parts[0]));
+                if (parts.length > 1) {
+                    properties.setProperty("password", decode(parts[1]));
+                }
+            }
+
+            properties.putIfAbsent("sslmode", "require");
+            return new DatabaseConfig(Dialect.POSTGRESQL, jdbcUrl, properties);
+        } catch (URISyntaxException exception) {
+            throw new IllegalArgumentException("Некорректный PostgreSQL URL", exception);
+        }
+    }
+
+    private static DatabaseConfig fromMysqlJdbcUrl(String rawValue) {
+        String jdbcUrl = appendMysqlDefaults(rawValue);
+        Properties properties = new Properties();
+        properties.putIfAbsent("useUnicode", "true");
+        properties.putIfAbsent("characterEncoding", "UTF-8");
+        properties.putIfAbsent("serverTimezone", "UTC");
+        return new DatabaseConfig(Dialect.MYSQL, jdbcUrl, properties);
+    }
+
+    private static DatabaseConfig fromMysqlUri(String rawValue) {
+        try {
+            URI uri = new URI(rawValue);
+            String host = uri.getHost();
+            int port = uri.getPort() > 0 ? uri.getPort() : 3306;
+            String database = uri.getPath() == null ? "" : uri.getPath();
+            String jdbcUrl = "jdbc:mysql://" + host + ":" + port + database;
+
+            String query = uri.getRawQuery();
+            if (query != null && !query.isEmpty()) {
+                jdbcUrl += "?" + query;
+            }
+            jdbcUrl = appendMysqlDefaults(jdbcUrl);
+
+            Properties properties = new Properties();
+            String userInfo = uri.getUserInfo();
+            if (userInfo != null && !userInfo.isEmpty()) {
+                String[] parts = userInfo.split(":", 2);
+                properties.setProperty("user", decode(parts[0]));
+                if (parts.length > 1) {
+                    properties.setProperty("password", decode(parts[1]));
+                }
+            }
+
+            properties.putIfAbsent("useUnicode", "true");
+            properties.putIfAbsent("characterEncoding", "UTF-8");
+            properties.putIfAbsent("serverTimezone", "UTC");
+            return new DatabaseConfig(Dialect.MYSQL, jdbcUrl, properties);
+        } catch (URISyntaxException exception) {
+            throw new IllegalArgumentException("Некорректный MySQL URL", exception);
+        }
+    }
+
+    private static String appendMysqlDefaults(String jdbcUrl) {
+        String separator = jdbcUrl.contains("?") ? "&" : "?";
+        String result = jdbcUrl;
+        if (!result.contains("useUnicode=")) {
+            result += separator + "useUnicode=true";
+            separator = "&";
+        }
+        if (!result.contains("characterEncoding=")) {
+            result += separator + "characterEncoding=UTF-8";
+            separator = "&";
+        }
+        if (!result.contains("serverTimezone=")) {
+            result += separator + "serverTimezone=UTC";
+        }
+        return result;
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.trim().isEmpty()) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static String decode(String value) {
+        try {
+            return URLDecoder.decode(value, StandardCharsets.UTF_8.name());
+        } catch (UnsupportedEncodingException exception) {
+            throw new IllegalStateException("Не удалось декодировать URL базы данных", exception);
+        }
+    }
+}
