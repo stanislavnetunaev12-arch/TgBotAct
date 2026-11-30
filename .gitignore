@@ -1,4 +1,6 @@
 ### IntelliJ IDEA ###
+.idea/
+*.iml
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
@@ -36,3 +38,8 @@ bin/
 *.class
 target/
 .m2/
+
+### Локальные данные и логи ###
+data/
+*.db
+*.log

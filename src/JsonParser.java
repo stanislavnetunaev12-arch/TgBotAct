@@ -253,7 +253,10 @@ public class JsonParser {
             throw new IllegalArgumentException("Некорректное число в JSON");
         }
 
-        return isFractional ? Double.parseDouble(number) : Long.parseLong(number);
+        if (isFractional) {
+            return Double.parseDouble(number);
+        }
+        return Long.parseLong(number);
     }
 
     /**
