@@ -1,10 +1,9 @@
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Модульные тесты класса {@link UserProgress}.
@@ -22,10 +21,10 @@ class UserProgressTest {
         user.recordAnswer(false, 0);
         user.recordAnswer(true, 1);
 
-        assertEquals(2, user.getCorrectAnswers());
-        assertEquals(3, user.getTotalAnswers());
-        assertEquals(2, user.getCompletedQuestionsCount());
-        assertEquals(66, user.getRating());
+        Assertions.assertEquals(2, user.getCorrectAnswers());
+        Assertions.assertEquals(3, user.getTotalAnswers());
+        Assertions.assertEquals(2, user.getCompletedQuestionsCount());
+        Assertions.assertEquals(66, user.getRating());
     }
 
     /**
@@ -36,7 +35,7 @@ class UserProgressTest {
     void ratingIsZeroWithoutAnswers() {
         UserProgress user = new UserProgress(1L, "Анна");
 
-        assertEquals(0, user.getRating());
+        Assertions.assertEquals(0, user.getRating());
     }
 
     /**
@@ -48,10 +47,10 @@ class UserProgressTest {
         UserProgress user = new UserProgress(1L, "Анна", 4, 0, 0, Collections.<Integer>emptySet());
 
         user.advanceQuestion(5);
-        assertEquals(0, user.getCurrentQuestionIndex());
+        Assertions.assertEquals(0, user.getCurrentQuestionIndex());
 
         user.advanceQuestion(5);
-        assertEquals(1, user.getCurrentQuestionIndex());
+        Assertions.assertEquals(1, user.getCurrentQuestionIndex());
     }
 
     /**
@@ -64,7 +63,7 @@ class UserProgressTest {
 
         user.updateDisplayName("   ");
 
-        assertEquals("Анна", user.getDisplayName());
-        assertTrue(user.getCompletedQuestionIndexes().isEmpty());
+        Assertions.assertEquals("Анна", user.getDisplayName());
+        Assertions.assertTrue(user.getCompletedQuestionIndexes().isEmpty());
     }
 }

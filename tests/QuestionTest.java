@@ -1,9 +1,7 @@
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Модульные тесты класса {@link Question}.
@@ -17,8 +15,8 @@ class QuestionTest {
     void checkAnswerIgnoresCaseAndSpaces() {
         Question question = new Question("Что идёт без ног?", "время");
 
-        assertTrue(question.checkAnswer("ВРЕМЯ"));
-        assertTrue(question.checkAnswer("  время  "));
+        Assertions.assertTrue(question.checkAnswer("ВРЕМЯ"));
+        Assertions.assertTrue(question.checkAnswer("  время  "));
     }
 
     /**
@@ -29,9 +27,9 @@ class QuestionTest {
     void checkAnswerRejectsWrongAnswers() {
         Question question = new Question("Что идёт без ног?", "время");
 
-        assertFalse(question.checkAnswer("месяц"));
-        assertFalse(question.checkAnswer("   "));
-        assertFalse(question.checkAnswer(null));
+        Assertions.assertFalse(question.checkAnswer("месяц"));
+        Assertions.assertFalse(question.checkAnswer("   "));
+        Assertions.assertFalse(question.checkAnswer(null));
     }
 
     /**
@@ -42,7 +40,7 @@ class QuestionTest {
     void gettersReturnValues() {
         Question question = new Question("Загадка", "ответ");
 
-        assertEquals("Загадка", question.getQuestion());
-        assertEquals("ответ", question.getAnswer());
+        Assertions.assertEquals("Загадка", question.getQuestion());
+        Assertions.assertEquals("ответ", question.getAnswer());
     }
 }

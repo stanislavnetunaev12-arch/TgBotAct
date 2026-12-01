@@ -1,11 +1,10 @@
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Модульные тесты класса {@link BotKeyboardFactory}.
@@ -20,24 +19,24 @@ class BotKeyboardFactoryTest {
         String json = new BotKeyboardFactory().getMainKeyboardJson();
 
         Object parsed = new JsonParser().parse(json);
-        assertTrue(parsed instanceof Map);
+        Assertions.assertTrue(parsed instanceof Map);
         Map<?, ?> root = (Map<?, ?>) parsed;
-        assertEquals(Boolean.TRUE, root.get("resize_keyboard"));
+        Assertions.assertEquals(Boolean.TRUE, root.get("resize_keyboard"));
 
         Object keyboard = root.get("keyboard");
-        assertTrue(keyboard instanceof List);
+        Assertions.assertTrue(keyboard instanceof List);
         List<?> rows = (List<?>) keyboard;
         int buttonCount = 0;
         for (Object row : rows) {
-            assertTrue(row instanceof List);
+            Assertions.assertTrue(row instanceof List);
             buttonCount += ((List<?>) row).size();
         }
 
-        assertEquals(5, buttonCount);
-        assertTrue(json.contains("Текущий вопрос"));
-        assertTrue(json.contains("Пропустить"));
-        assertTrue(json.contains("Статистика"));
-        assertTrue(json.contains("Рейтинг"));
-        assertTrue(json.contains("Помощь"));
+        Assertions.assertEquals(5, buttonCount);
+        Assertions.assertTrue(json.contains("Текущий вопрос"));
+        Assertions.assertTrue(json.contains("Пропустить"));
+        Assertions.assertTrue(json.contains("Статистика"));
+        Assertions.assertTrue(json.contains("Рейтинг"));
+        Assertions.assertTrue(json.contains("Помощь"));
     }
 }

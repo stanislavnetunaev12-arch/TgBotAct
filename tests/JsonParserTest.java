@@ -1,13 +1,10 @@
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Модульные тесты класса {@link JsonParser}.
@@ -21,12 +18,12 @@ class JsonParserTest {
     void parsesObjectWithDifferentValues() {
         Object parsed = new JsonParser().parse("{\"name\":\"bot\",\"value\":5,\"ok\":true,\"missing\":null}");
 
-        assertTrue(parsed instanceof Map);
+        Assertions.assertTrue(parsed instanceof Map);
         Map<?, ?> map = (Map<?, ?>) parsed;
-        assertEquals("bot", map.get("name"));
-        assertEquals(5L, map.get("value"));
-        assertEquals(Boolean.TRUE, map.get("ok"));
-        assertNull(map.get("missing"));
+        Assertions.assertEquals("bot", map.get("name"));
+        Assertions.assertEquals(5L, map.get("value"));
+        Assertions.assertEquals(Boolean.TRUE, map.get("ok"));
+        Assertions.assertNull(map.get("missing"));
     }
 
     /**
@@ -37,12 +34,12 @@ class JsonParserTest {
     void parsesNestedArraysAndEscapes() {
         Object parsed = new JsonParser().parse("{\"rows\":[[\"a\\\"b\"],[\"line\\nnext\"]]}");
 
-        assertTrue(parsed instanceof Map);
+        Assertions.assertTrue(parsed instanceof Map);
         Object rows = ((Map<?, ?>) parsed).get("rows");
-        assertTrue(rows instanceof List);
+        Assertions.assertTrue(rows instanceof List);
         List<?> rowsList = (List<?>) rows;
-        assertEquals("a\"b", ((List<?>) rowsList.get(0)).get(0));
-        assertEquals("line\nnext", ((List<?>) rowsList.get(1)).get(0));
+        Assertions.assertEquals("a\"b", ((List<?>) rowsList.get(0)).get(0));
+        Assertions.assertEquals("line\nnext", ((List<?>) rowsList.get(1)).get(0));
     }
 
     /**
@@ -53,7 +50,7 @@ class JsonParserTest {
     void rejectsInvalidJson() {
         JsonParser parser = new JsonParser();
 
-        assertThrows(IllegalArgumentException.class, () -> parser.parse("{\"key\":}"));
-        assertThrows(IllegalArgumentException.class, () -> parser.parse("[1,] extra"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> parser.parse("{\"key\":}"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> parser.parse("[1,] extra"));
     }
 }

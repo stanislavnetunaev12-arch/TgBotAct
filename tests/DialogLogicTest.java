@@ -1,7 +1,6 @@
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Модульные тесты логики диалога бота.
@@ -16,15 +15,15 @@ class DialogLogicTest {
         DialogLogic dialog = createDialog();
 
         BotResponse start = dialog.processInput(1L, "Анна", "/start");
-        assertTrue(start.getText().contains("Анна"));
-        assertTrue(start.getText().contains("/stats"));
-        assertTrue(start.getText().contains("/rating"));
-        assertTrue(start.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(start.getText().contains("Анна"));
+        Assertions.assertTrue(start.getText().contains("/stats"));
+        Assertions.assertTrue(start.getText().contains("/rating"));
+        Assertions.assertTrue(start.getText().contains("Загадка 1/5"));
 
         BotResponse help = dialog.processInput(1L, "Анна", "Помощь");
-        assertTrue(help.getText().contains("/help"));
-        assertTrue(help.getText().contains("/skip"));
-        assertTrue(help.getReplyMarkupJson().contains("Статистика"));
+        Assertions.assertTrue(help.getText().contains("/help"));
+        Assertions.assertTrue(help.getText().contains("/skip"));
+        Assertions.assertTrue(help.getReplyMarkupJson().contains("Статистика"));
     }
 
     /**
@@ -37,10 +36,10 @@ class DialogLogicTest {
 
         BotResponse response = dialog.processInput(1L, "Анна", "Текущий вопрос");
 
-        assertTrue(response.getText().contains("Загадка 1/5"));
-        assertTrue(response.getText().contains("Что идет без ног?"));
-        assertTrue(response.getReplyMarkupJson().contains("Текущий вопрос"));
-        assertTrue(response.getReplyMarkupJson().contains("Пропустить"));
+        Assertions.assertTrue(response.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(response.getText().contains("Что идет без ног?"));
+        Assertions.assertTrue(response.getReplyMarkupJson().contains("Текущий вопрос"));
+        Assertions.assertTrue(response.getReplyMarkupJson().contains("Пропустить"));
     }
 
     /**
@@ -53,13 +52,13 @@ class DialogLogicTest {
 
         BotResponse response = dialog.processInput(1L, "Анна", " ВРЕМЯ ");
 
-        assertTrue(response.getText().contains("Правильно! Молодец!"));
-        assertTrue(response.getText().contains("Загадка 2/5"));
+        Assertions.assertTrue(response.getText().contains("Правильно! Молодец!"));
+        Assertions.assertTrue(response.getText().contains("Загадка 2/5"));
         BotResponse stats = dialog.processInput(1L, "Анна", "/stats");
-        assertTrue(stats.getText().contains("Правильных ответов: 1"));
-        assertTrue(stats.getText().contains("Пройдено уникальных вопросов: 1 из 5"));
-        assertTrue(stats.getText().contains("Всего ответов: 1"));
-        assertTrue(stats.getText().contains("Рейтинг: 100%"));
+        Assertions.assertTrue(stats.getText().contains("Правильных ответов: 1"));
+        Assertions.assertTrue(stats.getText().contains("Пройдено уникальных вопросов: 1 из 5"));
+        Assertions.assertTrue(stats.getText().contains("Всего ответов: 1"));
+        Assertions.assertTrue(stats.getText().contains("Рейтинг: 100%"));
     }
 
     /**
@@ -72,12 +71,12 @@ class DialogLogicTest {
 
         BotResponse response = dialog.processInput(1L, "Анна", "не знаю");
 
-        assertTrue(response.getText().contains("Неправильно! Правильный ответ: время"));
-        assertTrue(response.getText().contains("Загадка 2/5"));
+        Assertions.assertTrue(response.getText().contains("Неправильно! Правильный ответ: время"));
+        Assertions.assertTrue(response.getText().contains("Загадка 2/5"));
         BotResponse stats = dialog.processInput(1L, "Анна", "Статистика");
-        assertTrue(stats.getText().contains("Правильных ответов: 0"));
-        assertTrue(stats.getText().contains("Всего ответов: 1"));
-        assertTrue(stats.getText().contains("Рейтинг: 0%"));
+        Assertions.assertTrue(stats.getText().contains("Правильных ответов: 0"));
+        Assertions.assertTrue(stats.getText().contains("Всего ответов: 1"));
+        Assertions.assertTrue(stats.getText().contains("Рейтинг: 0%"));
     }
 
     /**
@@ -89,12 +88,12 @@ class DialogLogicTest {
         DialogLogic dialog = createDialog();
 
         BotResponse byButton = dialog.processInput(1L, "Анна", "Пропустить");
-        assertTrue(byButton.getText().contains("Правильный ответ: время"));
-        assertTrue(byButton.getText().contains("Загадка 2/5"));
+        Assertions.assertTrue(byButton.getText().contains("Правильный ответ: время"));
+        Assertions.assertTrue(byButton.getText().contains("Загадка 2/5"));
 
         BotResponse byCommand = dialog.processInput(1L, "Анна", "/skip");
-        assertTrue(byCommand.getText().contains("Правильный ответ: молчание"));
-        assertTrue(byCommand.getText().contains("Загадка 3/5"));
+        Assertions.assertTrue(byCommand.getText().contains("Правильный ответ: молчание"));
+        Assertions.assertTrue(byCommand.getText().contains("Загадка 3/5"));
     }
 
     /**
@@ -107,9 +106,9 @@ class DialogLogicTest {
 
         BotResponse response = dialog.processInput(1L, "Анна", "   ");
 
-        assertTrue(response.getText().contains("Я не получил сообщение"));
-        assertTrue(response.getText().contains("Загадка 1/5"));
-        assertTrue(dialog.processInput(1L, "Анна", "/stats").getText().contains("Всего ответов: 0"));
+        Assertions.assertTrue(response.getText().contains("Я не получил сообщение"));
+        Assertions.assertTrue(response.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(dialog.processInput(1L, "Анна", "/stats").getText().contains("Всего ответов: 0"));
     }
 
     /**
@@ -126,8 +125,8 @@ class DialogLogicTest {
         dialog.processInput(1L, "Анна", "лампочка");
         BotResponse last = dialog.processInput(1L, "Анна", "ель");
 
-        assertTrue(last.getText().contains("Ты ответил на все загадки этого набора!"));
-        assertTrue(last.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(last.getText().contains("Ты ответил на все загадки этого набора!"));
+        Assertions.assertTrue(last.getText().contains("Загадка 1/5"));
     }
 
     /**
@@ -142,12 +141,13 @@ class DialogLogicTest {
         dialog.processInput(2L, "Борис", "не знаю");
 
         BotResponse rating = dialog.processInput(1L, "Анна", "/rating");
-        String text = rating.getText();
 
-        assertTrue(text.contains("Рейтинг пользователей:"));
-        assertTrue(text.contains("Анна - 100%"));
-        assertTrue(text.contains("Борис - 0%"));
-        assertTrue(text.indexOf("Анна") < text.indexOf("Борис"));
+        Assertions.assertEquals(
+                "Рейтинг пользователей:\n"
+                        + "Анна - 100%, правильных ответов: 1, уникальных вопросов: 1\n"
+                        + "Борис - 0%, правильных ответов: 0, уникальных вопросов: 1",
+                rating.getText()
+        );
     }
 
     /**
@@ -164,8 +164,8 @@ class DialogLogicTest {
         DialogLogic second = new DialogLogic(new QuestionStorage(), repository, new BotKeyboardFactory());
         BotResponse stats = second.processInput(42L, "Игрок", "/stats");
 
-        assertTrue(stats.getText().contains("Правильных ответов: 1"));
-        assertTrue(second.processInput(42L, "Игрок", "/question").getText().contains("Загадка 2/5"));
+        Assertions.assertTrue(stats.getText().contains("Правильных ответов: 1"));
+        Assertions.assertTrue(second.processInput(42L, "Игрок", "/question").getText().contains("Загадка 2/5"));
     }
 
     /**
@@ -177,3 +177,4 @@ class DialogLogicTest {
         return new DialogLogic(new QuestionStorage(), new InMemoryUserProgressRepository(), new BotKeyboardFactory());
     }
 }
+
