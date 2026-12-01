@@ -130,10 +130,10 @@ class DialogLogicTest {
     }
 
     /**
-     * Проверяет общий рейтинг пользователей и порядок сортировки.
+     * Проверяет общий рейтинг пользователей, нумерацию мест и порядок сортировки.
      */
     @Test
-    @DisplayName("/rating сортирует пользователей по рейтингу")
+    @DisplayName("/rating сортирует пользователей по рейтингу и нумерует места")
     void ratingIsSortedByPercentage() {
         DialogLogic dialog = createDialog();
 
@@ -144,10 +144,36 @@ class DialogLogicTest {
 
         Assertions.assertEquals(
                 "Рейтинг пользователей:\n"
-                        + "Анна - 100%, правильных ответов: 1, уникальных вопросов: 1\n"
-                        + "Борис - 0%, правильных ответов: 0, уникальных вопросов: 1",
+                        + "1. Анна - 100%, правильных ответов: 1, уникальных вопросов: 1\n"
+                        + "2. Борис - 0%, правильных ответов: 0, уникальных вопросов: 1\n"
+                        + "\n"
+                        + "Твое место: 1",
                 rating.getText()
         );
+    }
+
+    /**
+     * Проверяет, что показываются только первые десять мест и место пользователя вне топ-10.
+     */
+    @Test
+    @DisplayName("/rating показывает топ-10 и свое место пользователя вне топ-10")
+    void ratingShowsTopTenAndCurrentUserPlace() {
+        InMemoryUserProgressRepository repository = new InMemoryUserProgressRepository();
+        for (int index = 1; index <= 11; index++) {
+            UserProgress user = repository.findOrCreate(index, "Игрок" + index);
+            user.recordAnswer(true, 0);
+            repository.save(user);
+        }
+
+        DialogLogic dialog = new DialogLogic(new QuestionStorage(), repository, new BotKeyboardFactory());
+        BotResponse rating = dialog.processInput(12L, "Аутсайдер", "/rating");
+
+        String text = rating.getText();
+        Assertions.assertTrue(text.contains("1. "));
+        Assertions.assertTrue(text.contains("10. "));
+        Assertions.assertFalse(text.contains("11. "));
+        Assertions.assertTrue(text.contains("Твое место: 12"));
+        Assertions.assertTrue(text.contains("12. Аутсайдер - 0%, правильных ответов: 0, уникальных вопросов: 0"));
     }
 
     /**

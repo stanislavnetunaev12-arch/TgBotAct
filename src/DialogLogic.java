@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -114,7 +115,7 @@ public class DialogLogic {
         }
 
         if (matches(normalizedInput, COMMAND_RATING, BUTTON_RATING)) {
-            return createResponse(getRating());
+            return createResponse(getRating(user));
         }
 
         if (matches(normalizedInput, COMMAND_QUESTION, BUTTON_QUESTION)) {
@@ -240,31 +241,76 @@ public class DialogLogic {
     }
 
     /**
-     * Формирует общий рейтинг пользователей.
+     * Формирует рейтинг пользователей: топ-10 мест и место текущего пользователя.
      *
+     * @param currentUser прогресс текущего пользователя
      * @return текст рейтинга
      */
-    private String getRating() {
+    private String getRating(UserProgress currentUser) {
         List<UserProgress> users = userProgressRepository.findAll();
         if (users.isEmpty()) {
             return "Рейтинг пока пуст.";
         }
 
+        List<UserProgress> sortedUsers = new ArrayList<UserProgress>(users);
+        sortedUsers.sort(Comparator.comparingInt(UserProgress::getRating).reversed()
+                .thenComparing(Comparator.comparingInt(UserProgress::getCorrectAnswers).reversed())
+                .thenComparing(UserProgress::getDisplayName, String.CASE_INSENSITIVE_ORDER));
+
+        final int topLimit = 10;
+        int shownUsers = Math.min(topLimit, sortedUsers.size());
+
         StringBuilder builder = new StringBuilder("Рейтинг пользователей:\n");
-        users.stream()
-                .sorted(Comparator.comparingInt(UserProgress::getRating).reversed()
-                        .thenComparing(Comparator.comparingInt(UserProgress::getCorrectAnswers).reversed())
-                        .thenComparing(UserProgress::getDisplayName, String.CASE_INSENSITIVE_ORDER))
-                .forEachOrdered(user -> builder.append(user.getDisplayName())
-                        .append(" - ")
-                        .append(user.getRating())
-                        .append("%, правильных ответов: ")
-                        .append(user.getCorrectAnswers())
-                        .append(", уникальных вопросов: ")
-                        .append(user.getCompletedQuestionsCount())
-                        .append('\n'));
+        for (int index = 0; index < shownUsers; index++) {
+            appendRatingLine(builder, index + 1, sortedUsers.get(index));
+        }
+
+        int currentUserPlace = findPlace(sortedUsers, currentUser.getUserId());
+        if (currentUserPlace > 0) {
+            builder.append("\nТвое место: ").append(currentUserPlace);
+            if (currentUserPlace > topLimit) {
+                builder.append('\n');
+                appendRatingLine(builder, currentUserPlace, sortedUsers.get(currentUserPlace - 1));
+            }
+        }
 
         return builder.toString().trim();
+    }
+
+    /**
+     * Добавляет в текст одну строку рейтинга с номером места.
+     *
+     * @param builder формируемый текст
+     * @param place место пользователя
+     * @param user прогресс пользователя
+     */
+    private void appendRatingLine(StringBuilder builder, int place, UserProgress user) {
+        builder.append(place)
+                .append(". ")
+                .append(user.getDisplayName())
+                .append(" - ")
+                .append(user.getRating())
+                .append("%, правильных ответов: ")
+                .append(user.getCorrectAnswers())
+                .append(", уникальных вопросов: ")
+                .append(user.getCompletedQuestionsCount())
+                .append('\n');
+    }
+
+    /**
+     * Находит место пользователя в отсортированном списке.
+     *
+     * @param sortedUsers пользователи, отсортированные по рейтингу
+     * @param userId идентификатор искомого пользователя
+     * @return место пользователя, начиная с единицы, или -1, если пользователь не найден
+     */
+    private int findPlace(List<UserProgress> sortedUsers, long userId) {
+        for (int index = 0; index < sortedUsers.size(); index++) {
+            if (sortedUsers.get(index).getUserId() == userId) {
+                return index + 1;
+            }
+        }
+        return -1;
     }
 
     /**
