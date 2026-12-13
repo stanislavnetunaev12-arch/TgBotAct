@@ -1,5 +1,6 @@
 ### IntelliJ IDEA ###
 .idea/
+.gigaide/
 *.iml
 out/
 !**/src/main/**/out/

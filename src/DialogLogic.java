@@ -1,6 +1,7 @@
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Класс с основной логикой диалога бота.
@@ -37,6 +38,11 @@ public class DialogLogic {
     private static final String COMMAND_SKIP = "/skip";
 
     /**
+     * Команда подсказки.
+     */
+    private static final String COMMAND_HINT = "/hint";
+
+    /**
      * Текст кнопки помощи.
      */
     private static final String BUTTON_HELP = "Помощь";
@@ -62,6 +68,11 @@ public class DialogLogic {
     private static final String BUTTON_SKIP = "Пропустить";
 
     /**
+     * Текст кнопки подсказки.
+     */
+    private static final String BUTTON_HINT = "Подсказка";
+
+    /**
      * Хранилище загадок.
      */
     private final QuestionStorage questionStorage;
@@ -77,6 +88,11 @@ public class DialogLogic {
     private final BotKeyboardFactory botKeyboardFactory;
 
     /**
+     * Генератор случайных чисел для случайного микса.
+     */
+    private final Random random;
+
+    /**
      * Создает объект логики диалога.
      *
      * @param questionStorage хранилище загадок
@@ -85,9 +101,23 @@ public class DialogLogic {
      */
     public DialogLogic(QuestionStorage questionStorage, UserProgressRepository userProgressRepository,
                        BotKeyboardFactory botKeyboardFactory) {
+        this(questionStorage, userProgressRepository, botKeyboardFactory, new Random());
+    }
+
+    /**
+     * Создает объект логики диалога с заданным генератором случайных чисел.
+     *
+     * @param questionStorage хранилище загадок
+     * @param userProgressRepository репозиторий прогресса
+     * @param botKeyboardFactory фабрика клавиатур
+     * @param random генератор случайных чисел
+     */
+    public DialogLogic(QuestionStorage questionStorage, UserProgressRepository userProgressRepository,
+                       BotKeyboardFactory botKeyboardFactory, Random random) {
         this.questionStorage = questionStorage;
         this.userProgressRepository = userProgressRepository;
         this.botKeyboardFactory = botKeyboardFactory;
+        this.random = random;
     }
 
     /**
@@ -103,14 +133,17 @@ public class DialogLogic {
         String normalizedInput = userInput == null ? "" : userInput.trim();
 
         if (normalizedInput.isEmpty()) {
+            ensureActiveSession(user);
             return createResponse("Я не получил сообщение.\n\n" + buildQuestionPrompt(user));
         }
 
         if (matches(normalizedInput, COMMAND_START, COMMAND_HELP, BUTTON_HELP)) {
+            ensureActiveSession(user);
             return createResponse(getWelcomeMessage(user));
         }
 
         if (matches(normalizedInput, COMMAND_STATS, BUTTON_STATS)) {
+            ensureActiveSession(user);
             return createResponse(getCurrentUserStats(user));
         }
 
@@ -119,7 +152,12 @@ public class DialogLogic {
         }
 
         if (matches(normalizedInput, COMMAND_QUESTION, BUTTON_QUESTION)) {
+            ensureActiveSession(user);
             return createResponse(buildQuestionPrompt(user));
+        }
+
+        if (matches(normalizedInput, COMMAND_HINT, BUTTON_HINT)) {
+            return handleHint(user);
         }
 
         if (matches(normalizedInput, COMMAND_SKIP, BUTTON_SKIP)) {
@@ -130,28 +168,90 @@ public class DialogLogic {
     }
 
     /**
+     * Гарантирует, что у пользователя есть активный тест.
+     *
+     * @param user прогресс пользователя
+     * @return true, если тест был создан или перезапущен
+     */
+    private boolean ensureActiveSession(UserProgress user) {
+        if (!user.hasSession() || user.isSessionFinished()) {
+            startNewTest(user, user.getSelectedCategory());
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Запускает новый тест по категории и сохраняет прогресс.
+     *
+     * @param user прогресс пользователя
+     * @param category категория теста
+     */
+    private void startNewTest(UserProgress user, String category) {
+        List<Integer> questionIds = questionStorage.createTestQuestionIds(category, random);
+        if (questionIds.isEmpty()) {
+            questionIds = questionStorage.createTestQuestionIds(QuestionStorage.RANDOM_MIX_CATEGORY, random);
+        }
+        user.startTest(category, questionIds);
+        userProgressRepository.save(user);
+    }
+
+    /**
+     * Обрабатывает запрос подсказки.
+     *
+     * @param user прогресс пользователя
+     * @return ответ бота
+     */
+    private BotResponse handleHint(UserProgress user) {
+        ensureActiveSession(user);
+        Question question = getCurrentQuestion(user);
+        if (question == null) {
+            return createResponse(buildFinishedMessage(user));
+        }
+
+        if (user.getHintsUsed() >= UserProgress.MAX_HINTS) {
+            return createResponse("Все подсказки уже открыты (" + UserProgress.MAX_HINTS + "/"
+                    + UserProgress.MAX_HINTS + ").\n" + question.getSecondHint());
+        }
+
+        int hintNumber = user.requestHint();
+        userProgressRepository.save(user);
+
+        String hintText;
+        if (hintNumber == 1) {
+            hintText = "Подсказка 1/" + UserProgress.MAX_HINTS + ": " + question.getFirstHint();
+        } else {
+            hintText = "Подсказка 2/" + UserProgress.MAX_HINTS + ": " + question.getSecondHint();
+        }
+        return createResponse(hintText);
+    }
+
+    /**
      * Обрабатывает пропуск вопроса.
      *
      * @param user прогресс пользователя
      * @return ответ бота
      */
     private BotResponse handleSkip(UserProgress user) {
-        Question currentQuestion = questionStorage.getQuestion(user.getCurrentQuestionIndex());
-        int completedBefore = user.getCompletedQuestionsCount();
-        user.recordAnswer(false, user.getCurrentQuestionIndex());
-        user.advanceQuestion(questionStorage.getQuestionsCount());
-        userProgressRepository.save(user);
-
-        StringBuilder response = new StringBuilder();
-        response.append("Пропускаем вопрос. Правильный ответ: ")
-                .append(currentQuestion.getAnswer());
-
-        if (completedBefore < questionStorage.getQuestionsCount()
-                && user.getCompletedQuestionsCount() == questionStorage.getQuestionsCount()) {
-            response.append("\n\nТы открыл все загадки этого набора!");
+        ensureActiveSession(user);
+        Question currentQuestion = getCurrentQuestion(user);
+        if (currentQuestion == null) {
+            return createResponse(buildFinishedMessage(user));
         }
 
-        response.append("\n\n").append(buildQuestionPrompt(user));
+        user.recordSkip(currentQuestion.getId());
+        boolean finished = user.advanceSession();
+        userProgressRepository.save(user);
+
+        StringBuilder response = new StringBuilder("Пропускаем вопрос. Правильный ответ: ")
+                .append(currentQuestion.getAnswer());
+        if (finished) {
+            response.append("\n\n").append(buildFinishedMessage(user)).append("\n\n");
+            startNewTest(user, user.getSelectedCategory());
+            response.append(buildQuestionPrompt(user));
+        } else {
+            response.append("\n\n").append(buildQuestionPrompt(user));
+        }
         return createResponse(response.toString());
     }
 
@@ -163,27 +263,82 @@ public class DialogLogic {
      * @return ответ бота
      */
     private BotResponse handleAnswer(UserProgress user, String normalizedInput) {
-        Question currentQuestion = questionStorage.getQuestion(user.getCurrentQuestionIndex());
-        int completedBefore = user.getCompletedQuestionsCount();
-        boolean isCorrect = currentQuestion.checkAnswer(normalizedInput);
-        user.recordAnswer(isCorrect, user.getCurrentQuestionIndex());
-        user.advanceQuestion(questionStorage.getQuestionsCount());
+        ensureActiveSession(user);
+        Question currentQuestion = getCurrentQuestion(user);
+        if (currentQuestion == null) {
+            return createResponse(buildFinishedMessage(user));
+        }
+
+        if (currentQuestion.checkAnswer(normalizedInput)) {
+            return handleCorrectAnswer(user, currentQuestion);
+        }
+        return handleWrongAnswer(user, currentQuestion);
+    }
+
+    /**
+     * Обрабатывает правильный ответ и начисляет баллы.
+     *
+     * @param user прогресс пользователя
+     * @param currentQuestion текущая загадка
+     * @return ответ бота
+     */
+    private BotResponse handleCorrectAnswer(UserProgress user, Question currentQuestion) {
+        int hintsUsed = user.getHintsUsed();
+        int points = user.getPointsForCurrentQuestion();
+        user.recordCorrectAnswer(currentQuestion.getId(), points);
+        boolean finished = user.advanceSession();
         userProgressRepository.save(user);
 
-        StringBuilder response = new StringBuilder();
-        if (isCorrect) {
-            response.append("Правильно! Молодец!");
+        StringBuilder response = new StringBuilder("Правильно! Начислено: ")
+                .append(points)
+                .append(" баллов");
+        if (hintsUsed > 0) {
+            response.append(" (использовано подсказок: ").append(hintsUsed).append(")");
+        }
+        response.append('.');
+
+        if (finished) {
+            response.append("\n\n").append(buildFinishedMessage(user)).append("\n\n");
+            startNewTest(user, user.getSelectedCategory());
+            response.append(buildQuestionPrompt(user));
         } else {
-            response.append("Неправильно! Правильный ответ: ").append(currentQuestion.getAnswer());
+            response.append("\n\n").append(buildQuestionPrompt(user));
         }
-
-        if (completedBefore < questionStorage.getQuestionsCount()
-                && user.getCompletedQuestionsCount() == questionStorage.getQuestionsCount()) {
-            response.append("\n\nТы ответил на все загадки этого набора!");
-        }
-
-        response.append("\n\n").append(buildQuestionPrompt(user));
         return createResponse(response.toString());
+    }
+
+    /**
+     * Обрабатывает неправильный ответ и подсказывает воспользоваться подсказкой после двух ошибок.
+     *
+     * @param user прогресс пользователя
+     * @param currentQuestion текущая загадка
+     * @return ответ бота
+     */
+    private BotResponse handleWrongAnswer(UserProgress user, Question currentQuestion) {
+        user.recordWrongAnswer(currentQuestion.getId());
+        userProgressRepository.save(user);
+
+        StringBuilder response = new StringBuilder("Неправильно!");
+        if (user.getConsecutiveErrors() >= 2) {
+            response.append("\nТы ошибся 2 раза подряд. Воспользуйся кнопкой «Подсказка» (/hint).");
+        } else {
+            response.append("\nПопробуй ещё раз или нажми «Подсказка».");
+        }
+        return createResponse(response.toString());
+    }
+
+    /**
+     * Возвращает текущую загадку или null, если тест завершен.
+     *
+     * @param user прогресс пользователя
+     * @return текущая загадка
+     */
+    private Question getCurrentQuestion(UserProgress user) {
+        int questionId = user.getCurrentQuestionId();
+        if (questionId < 0) {
+            return null;
+        }
+        return questionStorage.getQuestionById(questionId);
     }
 
     /**
@@ -207,6 +362,7 @@ public class DialogLogic {
                 "Отправь ответ обычным сообщением или пользуйся кнопками ниже.\n\n" +
                 "Команды:\n" +
                 "/help - показать подсказку\n" +
+                "/hint - открыть подсказку к текущей загадке\n" +
                 "/stats - показать твою статистику\n" +
                 "/rating - показать рейтинг игроков\n" +
                 "/question - повторить текущий вопрос\n" +
@@ -221,9 +377,26 @@ public class DialogLogic {
      * @return текст вопроса
      */
     private String buildQuestionPrompt(UserProgress user) {
-        Question question = questionStorage.getQuestion(user.getCurrentQuestionIndex());
-        return "Загадка " + (user.getCurrentQuestionIndex() + 1) + "/" + questionStorage.getQuestionsCount() + ":\n" +
-                question.getQuestion();
+        Question question = getCurrentQuestion(user);
+        if (question == null) {
+            return buildFinishedMessage(user);
+        }
+
+        return "Загадка " + (user.getSessionPosition() + 1) + "/" + user.getSessionSize()
+                + " [" + question.getCategory() + "]:\n" + question.getQuestion();
+    }
+
+    /**
+     * Формирует итог завершенного теста.
+     *
+     * @param user прогресс пользователя
+     * @return текст итога
+     */
+    private String buildFinishedMessage(UserProgress user) {
+        return "Ты ответил на все загадки этого набора!\n" +
+                "Тест по категории «" + user.getSessionCategory() + "» завершён!\n" +
+                "Итоги теста: правильных ответов " + user.getSessionCorrectAnswers() +
+                " из " + user.getSessionSize() + ", набрано баллов: " + user.getSessionPoints() + ".";
     }
 
     /**
@@ -235,7 +408,8 @@ public class DialogLogic {
     private String getCurrentUserStats(UserProgress user) {
         return "Статистика пользователя " + user.getDisplayName() + ":\n" +
                 "Правильных ответов: " + user.getCorrectAnswers() + "\n" +
-                "Пройдено уникальных вопросов: " + user.getCompletedQuestionsCount() + " из " + questionStorage.getQuestionsCount() + "\n" +
+                "Всего набрано баллов: " + user.getTotalPoints() + "\n" +
+                "Пройдено вопросов: " + user.getSessionPosition() + " из " + user.getSessionSize() + "\n" +
                 "Всего ответов: " + user.getTotalAnswers() + "\n" +
                 "Рейтинг: " + user.getRating() + "%";
     }
@@ -254,20 +428,20 @@ public class DialogLogic {
 
         List<UserProgress> sortedUsers = new ArrayList<UserProgress>(users);
         sortedUsers.sort(Comparator.comparingInt(UserProgress::getRating).reversed()
-                .thenComparing(Comparator.comparingInt(UserProgress::getCorrectAnswers).reversed())
+                .thenComparing(Comparator.comparingInt(UserProgress::getTotalPoints).reversed())
                 .thenComparing(UserProgress::getDisplayName, String.CASE_INSENSITIVE_ORDER));
 
         final int topLimit = 10;
         int shownUsers = Math.min(topLimit, sortedUsers.size());
 
-        StringBuilder builder = new StringBuilder("Рейтинг пользователей:\n");
+        StringBuilder builder = new StringBuilder("Рейтинг пользователей (топ-10):\n");
         for (int index = 0; index < shownUsers; index++) {
             appendRatingLine(builder, index + 1, sortedUsers.get(index));
         }
 
         int currentUserPlace = findPlace(sortedUsers, currentUser.getUserId());
         if (currentUserPlace > 0) {
-            builder.append("\nТвое место: ").append(currentUserPlace);
+            builder.append("\nТвоё место в рейтинге: ").append(currentUserPlace);
             if (currentUserPlace > topLimit) {
                 builder.append('\n');
                 appendRatingLine(builder, currentUserPlace, sortedUsers.get(currentUserPlace - 1));
@@ -286,15 +460,17 @@ public class DialogLogic {
      */
     private void appendRatingLine(StringBuilder builder, int place, UserProgress user) {
         builder.append(place)
-                .append(". ")
+                .append(" место: ")
                 .append(user.getDisplayName())
-                .append(" - ")
+                .append(" — ")
                 .append(user.getRating())
-                .append("%, правильных ответов: ")
+                .append("%, ")
+                .append(user.getTotalPoints())
+                .append(" баллов (правильных: ")
                 .append(user.getCorrectAnswers())
-                .append(", уникальных вопросов: ")
-                .append(user.getCompletedQuestionsCount())
-                .append('\n');
+                .append('/')
+                .append(user.getTotalAnswers())
+                .append(")\n");
     }
 
     /**

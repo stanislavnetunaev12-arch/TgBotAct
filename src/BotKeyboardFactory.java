@@ -13,9 +13,9 @@ public class BotKeyboardFactory {
     public BotKeyboardFactory() {
         this.mainKeyboardJson =
                 "{\"keyboard\":[" +
-                        "[{\"text\":\"Текущий вопрос\"},{\"text\":\"Пропустить\"}]," +
-                        "[{\"text\":\"Статистика\"},{\"text\":\"Рейтинг\"}]," +
-                        "[{\"text\":\"Помощь\"}]" +
+                        "[{\"text\":\"Текущий вопрос\"},{\"text\":\"Подсказка\"}]," +
+                        "[{\"text\":\"Пропустить\"},{\"text\":\"Статистика\"}]," +
+                        "[{\"text\":\"Рейтинг\"},{\"text\":\"Помощь\"}]" +
                         "]," +
                         "\"resize_keyboard\":true," +
                         "\"is_persistent\":true}";
