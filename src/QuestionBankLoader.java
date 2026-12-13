@@ -25,7 +25,7 @@ public class QuestionBankLoader {
     /**
      * Логгер загрузчика.
      */
-    private static final Logger LOGGER = Logger.getLogger(QuestionBankLoader.class.getName());
+    private final Logger logger;
 
     /**
      * Парсер JSON.
@@ -39,6 +39,7 @@ public class QuestionBankLoader {
      */
     public QuestionBankLoader(JsonParser jsonParser) {
         this.jsonParser = jsonParser;
+        this.logger = Logger.getLogger(QuestionBankLoader.class.getName());
     }
 
     /**
@@ -119,7 +120,7 @@ public class QuestionBankLoader {
             questions.add(new Question(questionId, questionText, answer, category, readText(record, "hint")));
         }
 
-        LOGGER.info("Загружено загадок из JSON: " + questions.size());
+        logger.info("Загружено загадок из JSON: " + questions.size());
         return questions;
     }
 
@@ -183,6 +184,6 @@ public class QuestionBankLoader {
      * @param reason причина пропуска
      */
     private void logSkipped(int index, String reason) {
-        LOGGER.warning("Пропущена загадка №" + (index + 1) + ": " + reason);
+        logger.warning("Пропущена загадка №" + (index + 1) + ": " + reason);
     }
 }
