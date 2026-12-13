@@ -86,6 +86,11 @@ class JdbcUserProgressRepositoryTest {
         Assertions.assertEquals(2, afterFinish.getCategoryProgress("IT").getLastCorrectAnswers());
         Assertions.assertEquals(3, afterFinish.getCategoryProgress("IT").getLastTotalQuestions());
         Assertions.assertEquals(140, afterFinish.getCategoryProgress("IT").getTotalPoints());
+
+        List<UserProgress> allUsers = fourthRepository.findAll();
+        Assertions.assertEquals(1, allUsers.size());
+        Assertions.assertEquals("Игрок", allUsers.get(0).getDisplayName());
+        Assertions.assertEquals(140, allUsers.get(0).getTotalPoints());
     }
 
     /**
