@@ -1,6 +1,8 @@
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -43,6 +45,16 @@ public class DialogLogic {
     private static final String COMMAND_HINT = "/hint";
 
     /**
+     * Команда выбора категории.
+     */
+    private static final String COMMAND_CATEGORY = "/category";
+
+    /**
+     * Команда перезапуска теста.
+     */
+    private static final String COMMAND_RESET = "/reset";
+
+    /**
      * Текст кнопки помощи.
      */
     private static final String BUTTON_HELP = "Помощь";
@@ -71,6 +83,16 @@ public class DialogLogic {
      * Текст кнопки подсказки.
      */
     private static final String BUTTON_HINT = "Подсказка";
+
+    /**
+     * Текст кнопки категорий.
+     */
+    private static final String BUTTON_CATEGORY = "Категории";
+
+    /**
+     * Текст кнопки сброса прогресса.
+     */
+    private static final String BUTTON_RESET = "Сбросить прогресс";
 
     /**
      * Хранилище загадок.
@@ -133,17 +155,20 @@ public class DialogLogic {
         String normalizedInput = userInput == null ? "" : userInput.trim();
 
         if (normalizedInput.isEmpty()) {
-            ensureActiveSession(user);
+            ensureSession(user);
             return createResponse("Я не получил сообщение.\n\n" + buildQuestionPrompt(user));
         }
 
-        if (matches(normalizedInput, COMMAND_START, COMMAND_HELP, BUTTON_HELP)) {
-            ensureActiveSession(user);
+        if (matches(normalizedInput, COMMAND_START)) {
+            return handleStart(user);
+        }
+
+        if (matches(normalizedInput, COMMAND_HELP, BUTTON_HELP)) {
+            ensureSession(user);
             return createResponse(getWelcomeMessage(user));
         }
 
         if (matches(normalizedInput, COMMAND_STATS, BUTTON_STATS)) {
-            ensureActiveSession(user);
             return createResponse(getCurrentUserStats(user));
         }
 
@@ -152,7 +177,7 @@ public class DialogLogic {
         }
 
         if (matches(normalizedInput, COMMAND_QUESTION, BUTTON_QUESTION)) {
-            ensureActiveSession(user);
+            ensureSession(user);
             return createResponse(buildQuestionPrompt(user));
         }
 
@@ -164,17 +189,39 @@ public class DialogLogic {
             return handleSkip(user);
         }
 
+        if (matches(normalizedInput, COMMAND_CATEGORY, BUTTON_CATEGORY)
+                || startsWithCommand(normalizedInput, COMMAND_CATEGORY)) {
+            return handleCategory(user, normalizedInput);
+        }
+
+        if (matches(normalizedInput, COMMAND_RESET, BUTTON_RESET)) {
+            return handleReset(user);
+        }
+
         return handleAnswer(user, normalizedInput);
     }
 
     /**
-     * Гарантирует, что у пользователя есть активный тест.
+     * Обрабатывает команду запуска и при необходимости начинает новый тест.
      *
      * @param user прогресс пользователя
-     * @return true, если тест был создан или перезапущен
+     * @return ответ бота
      */
-    private boolean ensureActiveSession(UserProgress user) {
+    private BotResponse handleStart(UserProgress user) {
         if (!user.hasSession() || user.isSessionFinished()) {
+            startNewTest(user, user.getSelectedCategory());
+        }
+        return createResponse(getWelcomeMessage(user));
+    }
+
+    /**
+     * Гарантирует, что у пользователя есть тест, но не перезапускает завершенный тест.
+     *
+     * @param user прогресс пользователя
+     * @return true, если тест был создан
+     */
+    private boolean ensureSession(UserProgress user) {
+        if (!user.hasSession()) {
             startNewTest(user, user.getSelectedCategory());
             return true;
         }
@@ -188,11 +235,13 @@ public class DialogLogic {
      * @param category категория теста
      */
     private void startNewTest(UserProgress user, String category) {
-        List<Integer> questionIds = questionStorage.createTestQuestionIds(category, random);
-        if (questionIds.isEmpty()) {
-            questionIds = questionStorage.createTestQuestionIds(QuestionStorage.RANDOM_MIX_CATEGORY, random);
+        String safeCategory = resolveCategory(category);
+        if (safeCategory == null) {
+            safeCategory = QuestionStorage.RANDOM_MIX_CATEGORY;
         }
-        user.startTest(category, questionIds);
+
+        List<Integer> questionIds = questionStorage.createTestQuestionIds(safeCategory, random);
+        user.startTest(safeCategory, questionIds);
         userProgressRepository.save(user);
     }
 
@@ -203,7 +252,7 @@ public class DialogLogic {
      * @return ответ бота
      */
     private BotResponse handleHint(UserProgress user) {
-        ensureActiveSession(user);
+        ensureSession(user);
         Question question = getCurrentQuestion(user);
         if (question == null) {
             return createResponse(buildFinishedMessage(user));
@@ -233,7 +282,7 @@ public class DialogLogic {
      * @return ответ бота
      */
     private BotResponse handleSkip(UserProgress user) {
-        ensureActiveSession(user);
+        ensureSession(user);
         Question currentQuestion = getCurrentQuestion(user);
         if (currentQuestion == null) {
             return createResponse(buildFinishedMessage(user));
@@ -246,9 +295,7 @@ public class DialogLogic {
         StringBuilder response = new StringBuilder("Пропускаем вопрос. Правильный ответ: ")
                 .append(currentQuestion.getAnswer());
         if (finished) {
-            response.append("\n\n").append(buildFinishedMessage(user)).append("\n\n");
-            startNewTest(user, user.getSelectedCategory());
-            response.append(buildQuestionPrompt(user));
+            response.append("\n\n").append(buildFinishedMessage(user));
         } else {
             response.append("\n\n").append(buildQuestionPrompt(user));
         }
@@ -263,7 +310,7 @@ public class DialogLogic {
      * @return ответ бота
      */
     private BotResponse handleAnswer(UserProgress user, String normalizedInput) {
-        ensureActiveSession(user);
+        ensureSession(user);
         Question currentQuestion = getCurrentQuestion(user);
         if (currentQuestion == null) {
             return createResponse(buildFinishedMessage(user));
@@ -298,9 +345,7 @@ public class DialogLogic {
         response.append('.');
 
         if (finished) {
-            response.append("\n\n").append(buildFinishedMessage(user)).append("\n\n");
-            startNewTest(user, user.getSelectedCategory());
-            response.append(buildQuestionPrompt(user));
+            response.append("\n\n").append(buildFinishedMessage(user));
         } else {
             response.append("\n\n").append(buildQuestionPrompt(user));
         }
@@ -366,7 +411,9 @@ public class DialogLogic {
                 "/stats - показать твою статистику\n" +
                 "/rating - показать рейтинг игроков\n" +
                 "/question - повторить текущий вопрос\n" +
-                "/skip - пропустить вопрос\n\n" +
+                "/skip - пропустить вопрос\n" +
+                "/category - выбрать категорию загадок\n" +
+                "/reset - пройти текущий тест заново\n\n" +
                 buildQuestionPrompt(user);
     }
 
@@ -393,10 +440,10 @@ public class DialogLogic {
      * @return текст итога
      */
     private String buildFinishedMessage(UserProgress user) {
-        return "Ты ответил на все загадки этого набора!\n" +
-                "Тест по категории «" + user.getSessionCategory() + "» завершён!\n" +
+        return "Тест по категории «" + user.getSessionCategory() + "» завершён!\n" +
                 "Итоги теста: правильных ответов " + user.getSessionCorrectAnswers() +
-                " из " + user.getSessionSize() + ", набрано баллов: " + user.getSessionPoints() + ".";
+                " из " + user.getSessionSize() + ", набрано баллов: " + user.getSessionPoints() + ".\n" +
+                "Чтобы пройти тест заново, введи /reset, или выбери новую тему через /category.";
     }
 
     /**
@@ -411,7 +458,206 @@ public class DialogLogic {
                 "Всего набрано баллов: " + user.getTotalPoints() + "\n" +
                 "Пройдено вопросов: " + user.getSessionPosition() + " из " + user.getSessionSize() + "\n" +
                 "Всего ответов: " + user.getTotalAnswers() + "\n" +
-                "Рейтинг: " + user.getRating() + "%";
+                "Рейтинг: " + user.getRating() + "%\n" +
+                "Пройденные категории: " + buildCategoryBreakdown(user) + "\n" +
+                "Текущий вопрос: " + buildCurrentQuestionLabel(user);
+    }
+
+    /**
+     * Обрабатывает команду выбора категории.
+     *
+     * @param user прогресс пользователя
+     * @param input ввод пользователя
+     * @return ответ бота
+     */
+    private BotResponse handleCategory(UserProgress user, String input) {
+        String argument = getCommandArgument(input, COMMAND_CATEGORY);
+        if (argument.isEmpty()) {
+            return createResponse(buildCategoryList(user));
+        }
+
+        String category = resolveCategory(argument);
+        if (category == null) {
+            return createResponse("Категория «" + argument + "» не найдена.\n\n" + buildCategoryList(user));
+        }
+
+        user.selectCategory(category);
+        startNewTest(user, category);
+        return createResponse("Выбрана категория «" + category + "». Тест начат!\n\n"
+                + buildQuestionPrompt(user));
+    }
+
+    /**
+     * Перезапускает тест по текущей категории.
+     *
+     * @param user прогресс пользователя
+     * @return ответ бота
+     */
+    private BotResponse handleReset(UserProgress user) {
+        String category = resolveCategory(user.getSelectedCategory());
+        if (category == null) {
+            category = QuestionStorage.RANDOM_MIX_CATEGORY;
+        }
+
+        startNewTest(user, category);
+        return createResponse("Тест по категории «" + category + "» начат заново!\n\n"
+                + buildQuestionPrompt(user));
+    }
+
+    /**
+     * Формирует список доступных категорий и отмечает текущую.
+     *
+     * @param user прогресс пользователя
+     * @return текст со списком категорий
+     */
+    private String buildCategoryList(UserProgress user) {
+        StringBuilder builder = new StringBuilder("Выбери категорию загадок (текущая: ")
+                .append(user.getSelectedCategory())
+                .append("):\n");
+        builder.append("- ")
+                .append(QuestionStorage.RANDOM_MIX_CATEGORY)
+                .append(" (")
+                .append(questionStorage.getTestSizeForCategory(QuestionStorage.RANDOM_MIX_CATEGORY))
+                .append(")\n");
+
+        for (String category : questionStorage.getCategories()) {
+            builder.append("- ")
+                    .append(category)
+                    .append(" (")
+                    .append(questionStorage.getTestSizeForCategory(category))
+                    .append(")\n");
+        }
+        return builder.toString().trim();
+    }
+
+    /**
+     * Находит категорию по названию без учета регистра.
+     *
+     * @param rawCategory введенное название
+     * @return точное название категории или null
+     */
+    private String resolveCategory(String rawCategory) {
+        if (rawCategory == null || rawCategory.trim().isEmpty()) {
+            return null;
+        }
+
+        String category = rawCategory.trim();
+        if (isRandomMixName(category)) {
+            return QuestionStorage.RANDOM_MIX_CATEGORY;
+        }
+
+        for (String existingCategory : questionStorage.getCategories()) {
+            if (existingCategory.equalsIgnoreCase(category)) {
+                return existingCategory;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Проверяет, является ли название системной категорией случайного микса.
+     *
+     * @param category название категории
+     * @return true, если это случайный микс
+     */
+    private boolean isRandomMixName(String category) {
+        return category.equalsIgnoreCase(QuestionStorage.RANDOM_MIX_CATEGORY)
+                || category.equalsIgnoreCase("микс")
+                || category.equalsIgnoreCase("random")
+                || category.equalsIgnoreCase("random mix");
+    }
+
+    /**
+     * Возвращает аргумент команды после её названия.
+     *
+     * @param input ввод пользователя
+     * @param command название команды
+     * @return аргумент или пустая строка
+     */
+    private String getCommandArgument(String input, String command) {
+        if (!startsWithCommand(input, command)) {
+            return "";
+        }
+        return input.substring(command.length()).trim();
+    }
+
+    /**
+     * Проверяет, начинается ли ввод с команды и отделена ли она пробелом.
+     *
+     * @param input ввод пользователя
+     * @param command название команды
+     * @return true, если ввод начинается с команды
+     */
+    private boolean startsWithCommand(String input, String command) {
+        if (input.length() < command.length()) {
+            return false;
+        }
+        if (!input.regionMatches(true, 0, command, 0, command.length())) {
+            return false;
+        }
+        return input.length() == command.length()
+                || Character.isWhitespace(input.charAt(command.length()));
+    }
+
+    /**
+     * Формирует разбивку статистики по категориям.
+     *
+     * @param user прогресс пользователя
+     * @return текст разбивки
+     */
+    private String buildCategoryBreakdown(UserProgress user) {
+        Map<String, String> entries = new LinkedHashMap<String, String>();
+        for (String category : questionStorage.getCategories()) {
+            CategoryProgress progress = user.getCategoryProgress(category);
+            if (progress != null) {
+                entries.put(category, progress.getLastCorrectAnswers() + "/" + progress.getLastTotalQuestions());
+            }
+        }
+
+        CategoryProgress randomProgress = user.getCategoryProgress(QuestionStorage.RANDOM_MIX_CATEGORY);
+        if (randomProgress != null) {
+            entries.put(QuestionStorage.RANDOM_MIX_CATEGORY,
+                    randomProgress.getLastCorrectAnswers() + "/" + randomProgress.getLastTotalQuestions());
+        }
+
+        if (user.hasSession() && !user.isSessionFinished()) {
+            entries.put(user.getSessionCategory(),
+                    user.getSessionCorrectAnswers() + "/" + user.getSessionSize());
+        }
+
+        if (entries.isEmpty()) {
+            return "пока нет";
+        }
+
+        StringBuilder builder = new StringBuilder();
+        for (Map.Entry<String, String> entry : entries.entrySet()) {
+            if (builder.length() > 0) {
+                builder.append(", ");
+            }
+            builder.append(entry.getKey()).append(" (").append(entry.getValue()).append(')');
+        }
+        return builder.toString();
+    }
+
+    /**
+     * Формирует название текущего вопроса для статистики.
+     *
+     * @param user прогресс пользователя
+     * @return категория и номер вопроса
+     */
+    private String buildCurrentQuestionLabel(UserProgress user) {
+        if (!user.hasSession()) {
+            return "нет";
+        }
+        if (user.isSessionFinished()) {
+            return "тест завершён";
+        }
+
+        Question question = getCurrentQuestion(user);
+        if (question == null) {
+            return "нет";
+        }
+        return question.getCategory() + " #" + (user.getSessionPosition() + 1);
     }
 
     /**

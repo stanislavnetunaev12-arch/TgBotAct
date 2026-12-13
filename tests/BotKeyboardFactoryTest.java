@@ -32,12 +32,14 @@ class BotKeyboardFactoryTest {
             buttonCount += ((List<?>) row).size();
         }
 
-        Assertions.assertEquals(6, buttonCount);
+        Assertions.assertEquals(8, buttonCount);
         Assertions.assertTrue(json.contains("Текущий вопрос"));
         Assertions.assertTrue(json.contains("Подсказка"));
         Assertions.assertTrue(json.contains("Пропустить"));
+        Assertions.assertTrue(json.contains("Категории"));
         Assertions.assertTrue(json.contains("Статистика"));
         Assertions.assertTrue(json.contains("Рейтинг"));
+        Assertions.assertTrue(json.contains("Сбросить прогресс"));
         Assertions.assertTrue(json.contains("Помощь"));
     }
 }

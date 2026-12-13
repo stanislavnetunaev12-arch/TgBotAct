@@ -19,12 +19,16 @@ class DialogLogicTest {
         Assertions.assertTrue(start.getText().contains("/stats"));
         Assertions.assertTrue(start.getText().contains("/rating"));
         Assertions.assertTrue(start.getText().contains("/hint"));
-        Assertions.assertTrue(start.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(start.getText().contains("/category"));
+        Assertions.assertTrue(start.getText().contains("/reset"));
+        Assertions.assertTrue(start.getText().contains("Загадка 1/5 [Логика]"));
 
         BotResponse help = dialog.processInput(1L, "Анна", "Помощь");
         Assertions.assertTrue(help.getText().contains("/help"));
         Assertions.assertTrue(help.getText().contains("/skip"));
         Assertions.assertTrue(help.getReplyMarkupJson().contains("Подсказка"));
+        Assertions.assertTrue(help.getReplyMarkupJson().contains("Категории"));
+        Assertions.assertTrue(help.getReplyMarkupJson().contains("Сбросить прогресс"));
     }
 
     /**
@@ -37,7 +41,7 @@ class DialogLogicTest {
 
         BotResponse response = dialog.processInput(1L, "Анна", "Текущий вопрос");
 
-        Assertions.assertTrue(response.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(response.getText().contains("Загадка 1/5 [Логика]"));
         Assertions.assertTrue(response.getText().contains("Что идет без ног?"));
         Assertions.assertTrue(response.getReplyMarkupJson().contains("Текущий вопрос"));
         Assertions.assertTrue(response.getReplyMarkupJson().contains("Пропустить"));
@@ -54,13 +58,15 @@ class DialogLogicTest {
         BotResponse response = dialog.processInput(1L, "Анна", " ВРЕМЯ ");
 
         Assertions.assertTrue(response.getText().contains("Правильно! Начислено: 100 баллов."));
-        Assertions.assertTrue(response.getText().contains("Загадка 2/5"));
+        Assertions.assertTrue(response.getText().contains("Загадка 2/5 [Логика]"));
         BotResponse stats = dialog.processInput(1L, "Анна", "/stats");
         Assertions.assertTrue(stats.getText().contains("Правильных ответов: 1"));
         Assertions.assertTrue(stats.getText().contains("Всего набрано баллов: 100"));
         Assertions.assertTrue(stats.getText().contains("Пройдено вопросов: 1 из 5"));
         Assertions.assertTrue(stats.getText().contains("Всего ответов: 1"));
         Assertions.assertTrue(stats.getText().contains("Рейтинг: 100%"));
+        Assertions.assertTrue(stats.getText().contains("Логика (1/5)"));
+        Assertions.assertTrue(stats.getText().contains("Текущий вопрос: Логика #2"));
     }
 
     /**
@@ -121,7 +127,7 @@ class DialogLogicTest {
         BotResponse correct = dialog.processInput(1L, "Анна", "яма");
         Assertions.assertTrue(correct.getText().contains("Начислено: 40 баллов"));
         Assertions.assertTrue(correct.getText().contains("использовано подсказок: 2"));
-        Assertions.assertTrue(correct.getText().contains("Загадка 4/5"));
+        Assertions.assertTrue(correct.getText().contains("Загадка 4/5 [Логика]"));
     }
 
     /**
@@ -134,7 +140,7 @@ class DialogLogicTest {
 
         BotResponse byButton = dialog.processInput(1L, "Анна", "Пропустить");
         Assertions.assertTrue(byButton.getText().contains("Правильный ответ: время"));
-        Assertions.assertTrue(byButton.getText().contains("Загадка 2/5"));
+        Assertions.assertTrue(byButton.getText().contains("Загадка 2/5 [Логика]"));
 
         BotResponse stats = dialog.processInput(1L, "Анна", "/stats");
         Assertions.assertTrue(stats.getText().contains("Всего набрано баллов: 0"));
@@ -142,7 +148,7 @@ class DialogLogicTest {
     }
 
     /**
-     * Проверяет сброс счетчиков подсказок при переходе к следующей загадке.
+     * Проверяет сброс счётчиков подсказок при переходе к следующей загадке.
      */
     @Test
     @DisplayName("Подсказки и ошибки сбрасываются на следующем вопросе")
@@ -168,15 +174,15 @@ class DialogLogicTest {
         BotResponse response = dialog.processInput(1L, "Анна", "   ");
 
         Assertions.assertTrue(response.getText().contains("Я не получил сообщение"));
-        Assertions.assertTrue(response.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(response.getText().contains("Загадка 1/5 [Логика]"));
         Assertions.assertTrue(dialog.processInput(1L, "Анна", "/stats").getText().contains("Всего ответов: 0"));
     }
 
     /**
-     * Проверяет сообщение после прохождения всех загадок набора.
+     * Проверяет сообщение после прохождения всех загадок и запуск нового теста командой /start.
      */
     @Test
-    @DisplayName("После последней загадки показывается итог и начинается новый тест")
+    @DisplayName("После последней загадки показывается итог, /start начинает новый тест")
     void allQuestionsCompletedMessage() {
         DialogLogic dialog = createDialog();
         dialog.processInput(1L, "Анна", "время");
@@ -185,9 +191,106 @@ class DialogLogicTest {
         dialog.processInput(1L, "Анна", "лампочка");
         BotResponse last = dialog.processInput(1L, "Анна", "ель");
 
-        Assertions.assertTrue(last.getText().contains("Ты ответил на все загадки этого набора!"));
+        Assertions.assertTrue(last.getText().contains("Тест по категории «Логика» завершён!"));
         Assertions.assertTrue(last.getText().contains("Итоги теста: правильных ответов 5 из 5"));
-        Assertions.assertTrue(last.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(last.getText().contains("набрано баллов: 500"));
+        Assertions.assertTrue(last.getText().contains("/reset"));
+        Assertions.assertTrue(last.getText().contains("/category"));
+        Assertions.assertFalse(last.getText().contains("Загадка 1/5"));
+
+        BotResponse stats = dialog.processInput(1L, "Анна", "/stats");
+        Assertions.assertTrue(stats.getText().contains("Логика (5/5)"));
+
+        BotResponse restarted = dialog.processInput(1L, "Анна", "/start");
+        Assertions.assertTrue(restarted.getText().contains("Загадка 1/5 [Логика]"));
+    }
+
+    /**
+     * Проверяет, что /category без аргумента показывает категории и текущий выбор.
+     */
+    @Test
+    @DisplayName("/category показывает категории и текущий выбор")
+    void categoryListShowsCategoriesAndCurrentChoice() {
+        DialogLogic dialog = createDialog();
+
+        BotResponse response = dialog.processInput(1L, "Анна", "/category");
+
+        String text = response.getText();
+        Assertions.assertTrue(text.contains("текущая: Логика"));
+        Assertions.assertTrue(text.contains("Случайный микс"));
+        Assertions.assertTrue(text.contains("Логика"));
+        Assertions.assertTrue(text.contains("Слова"));
+        Assertions.assertTrue(text.contains("IT"));
+        Assertions.assertTrue(text.contains("(5)"));
+    }
+
+    /**
+     * Проверяет переключение категории и запуск теста по ней.
+     */
+    @Test
+    @DisplayName("/category IT переключает категорию и начинает тест")
+    void categoryCommandStartsSelectedTest() {
+        DialogLogic dialog = createDialog();
+
+        BotResponse response = dialog.processInput(1L, "Анна", "/category IT");
+
+        Assertions.assertTrue(response.getText().contains("Выбрана категория «IT»"));
+        Assertions.assertTrue(response.getText().contains("Загадка 1/5 [IT]"));
+        Assertions.assertTrue(response.getText().contains("Какой протокол работает поверх UDP и используется в HTTP/3?"));
+
+        BotResponse stats = dialog.processInput(1L, "Анна", "/stats");
+        Assertions.assertTrue(stats.getText().contains("Текущий вопрос: IT #1"));
+        Assertions.assertTrue(stats.getText().contains("IT (0/5)"));
+    }
+
+    /**
+     * Проверяет сообщение о неизвестной категории.
+     */
+    @Test
+    @DisplayName("Неизвестная категория не меняет текущий тест")
+    void unknownCategoryShowsError() {
+        DialogLogic dialog = createDialog();
+
+        BotResponse response = dialog.processInput(1L, "Анна", "/category Спорт");
+
+        Assertions.assertTrue(response.getText().contains("Категория «Спорт» не найдена"));
+        Assertions.assertTrue(response.getText().contains("текущая: Логика"));
+    }
+
+    /**
+     * Проверяет перезапуск текущей категории командой /reset.
+     */
+    @Test
+    @DisplayName("/reset начинает тест текущей категории заново")
+    void resetRestartsCurrentTest() {
+        DialogLogic dialog = createDialog();
+        dialog.processInput(1L, "Анна", "время");
+
+        BotResponse response = dialog.processInput(1L, "Анна", "Сбросить прогресс");
+
+        Assertions.assertTrue(response.getText().contains("Тест по категории «Логика» начат заново!"));
+        Assertions.assertTrue(response.getText().contains("Загадка 1/5 [Логика]"));
+        BotResponse stats = dialog.processInput(1L, "Анна", "/stats");
+        Assertions.assertTrue(stats.getText().contains("Всего набрано баллов: 100"));
+        Assertions.assertTrue(stats.getText().contains("Логика (0/5)"));
+    }
+
+    /**
+     * Проверяет, что без выбранной категории стартует случайный микс.
+     */
+    @Test
+    @DisplayName("Новый пользователь начинает со случайного микса")
+    void defaultCategoryStartsRandomMix() {
+        InMemoryUserProgressRepository repository = new InMemoryUserProgressRepository();
+        DialogLogic dialog = new DialogLogic(new QuestionStorage(), repository,
+                new BotKeyboardFactory());
+
+        BotResponse response = dialog.processInput(7L, "Новый", "/start");
+
+        Assertions.assertTrue(response.getText().contains("Загадка 1/5"));
+        Assertions.assertTrue(response.getText().contains("[Логика]")
+                || response.getText().contains("[Слова]")
+                || response.getText().contains("[IT]"));
     }
 
     /**
@@ -243,6 +346,9 @@ class DialogLogicTest {
     @DisplayName("Прогресс доступен новому экземпляру DialogLogic с тем же репозиторием")
     void progressIsSharedBetweenDialogInstances() {
         InMemoryUserProgressRepository repository = new InMemoryUserProgressRepository();
+        UserProgress user = repository.findOrCreate(42L, "Игрок");
+        user.selectCategory("Логика");
+        repository.save(user);
 
         DialogLogic first = new DialogLogic(new QuestionStorage(), repository, new BotKeyboardFactory());
         first.processInput(42L, "Игрок", "время");
@@ -251,15 +357,20 @@ class DialogLogicTest {
         BotResponse stats = second.processInput(42L, "Игрок", "/stats");
 
         Assertions.assertTrue(stats.getText().contains("Всего набрано баллов: 100"));
-        Assertions.assertTrue(second.processInput(42L, "Игрок", "/question").getText().contains("Загадка 2/5"));
+        Assertions.assertTrue(second.processInput(42L, "Игрок", "/question").getText()
+                .contains("Загадка 2/5 [Логика]"));
     }
 
     /**
-     * Создаёт логику диалога с чистой тестовой памятью.
+     * Создаёт логику диалога с чистой тестовой памятью и выбранной категорией «Логика».
      *
      * @return логика диалога для теста
      */
     private DialogLogic createDialog() {
-        return new DialogLogic(new QuestionStorage(), new InMemoryUserProgressRepository(), new BotKeyboardFactory());
+        InMemoryUserProgressRepository repository = new InMemoryUserProgressRepository();
+        UserProgress user = repository.findOrCreate(1L, "Анна");
+        user.selectCategory("Логика");
+        repository.save(user);
+        return new DialogLogic(new QuestionStorage(), repository, new BotKeyboardFactory());
     }
 }
